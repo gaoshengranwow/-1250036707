@@ -1,34 +1,138 @@
-# Skill Test Log
-Skill name: view-to-render
-Repository / Commit: <填写实际Commit>
-Runtime: <Codex版本/环境、工具或MCP>
- 
-## T1 Normal run
-Date:
-Input file:
-Request / skill invocation:
-Actual tool used:
-Output file:
-Expected conditions:
-Observed result:
-PASS / FAIL:
-Evidence location:
- 
-## T2 Valid variation
-Changed input:
-Actual output:
-Checks and differences:
-PASS / FAIL:
- 
-## T3 Missing input / boundary
-Missing condition:
-Actual response:
-Did it report the missing condition honestly?
-PASS / FAIL:
- 
-## Revision history
-Original issue:
-Changed SKILL.md section:
-New commit:
-Retest result:
-Unresolved limitations:
+# view-to-render（学生个人 Agent Skill）
+
+> 学号：【1250036707】　姓名：【高晟然】
+> 仓库 URL：【1250036707】
+> 最终审核 Commit：【完成全部测试后填写完整或短 SHA】
+> 技术路径：Path B —— 基于 Rhino 固定视图的生成式图像转换
+> 初稿日期：2026-12-04（待真实出图与测试后更新为最终版）
+
+---
+
+## 1. Purpose（这个 Skill 做什么）
+
+本 Skill 面向建筑 / 住区设计课程中的体块模型表现任务：当用户提供一张从 Rhino（或同类建模软件）导出的固定机位体块 / 轴测视图，并要求在**不改变方案几何关系**的前提下，为其补充材质、光照、景观与人物等表现效果时，按「核对输入 → 锁定几何 → 真实调用图像工具 → 生成新图 → 对照检查」的流程，产出可打开的 PNG 效果图。
+
+- 典型输入：`examples/input/source-view-01.png`（住区组团体块轴测视图，1494×1060，由本人提供的模型视图转码为 PNG，画面内容未修改）。
+- 典型输出：`examples/output/` 下的新版本 PNG（不覆盖原始输入）。
+
+### 适用场景（Trigger）
+
+- 用户提供已确定机位的模型视图 / 设计图像，要求改变材质、光照、景观或人物表现；
+- 用户明确要求「按这张模型图出效果图 / 表现图」，并希望保留原有体量、布局与机位。
+
+### 不适用场景（Exclusions）
+
+- 没有源视图、要求从零凭空生成一个新方案；
+- 要求修改楼栋数量、位置、高度、朝向或基地边界等几何方案（应回到建模软件修改后重新导出视图）；
+- 结构计算、日照 / 能耗等工程性能分析；
+- 仅要求撰写设计说明、展签或纯文字内容。
+
+---
+
+## 2. Requirements（依赖与运行环境）
+
+- **运行形态**：本 Skill 为 instruction-only Skill，核心是 `.agents/skills/view-to-render/SKILL.md`，不强制要求 Python 脚本或第三方库。
+- **真实出图工具（必需）**：运行环境中必须存在一个已获授权、能够实际生成并保存图片文件的图像生成 / 编辑工具（例如 Codex 连接的图像工具，或其他已验证可调用的图像服务）。工具名称、授权方式与计费情况以实际环境为准。
+  - 【待确认：填写本人实际使用的工具名称、版本 / 入口、是否需要付费 API 或额外授权】
+- **输入文件**：一张可读取的固定机位视图（PNG / JPG / WebP 等，建议 PNG）。
+- **运行目录**：以本仓库根目录作为 Agent 工作目录，使 `.agents/skills/view-to-render/SKILL.md` 可被发现。
+- **隐私与授权**：不要把 API Key、账户凭证或未授权的原始素材提交到仓库；若使用私有仓库，需按教师公布的 GitHub 用户名邀请协作者并确认对方可访问。
+
+> 说明：Skill 本身只规定工作方法，不会自行获得图像生成能力。若当前环境没有可用出图工具，Skill 应明确报告阻塞，而不是只返回提示词或虚构输出文件。
+
+---
+
+## 3. Skill Location
+
+```
+.agents/skills/view-to-render/SKILL.md
+```
+
+`name: view-to-render` 与父文件夹名一致；`description` 同时写明适用与不适用场景。
+
+---
+
+## 4. Inputs and Outputs
+
+### 必需输入
+
+| 输入     | 说明                    | 本仓库示例                               |
+| ------ | --------------------- | ----------------------------------- |
+| 源视图    | 固定机位的模型 / 设计视图，需可读取   | `examples/input/source-view-01.png` |
+| 本轮表现要求 | 目标材质、光照时段、景观与人物等允许变化项 | 【每轮在调用指令或需求记录中写明】                   |
+| 锁定对象   | 必须保持不变的几何 / 空间关系      | 见下方「锁定与可变」                          |
+
+### 可选输入
+
+- 材质 / 风格参考图、目标分辨率、输出文件名。
+
+### 锁定与可变（以 source-view-01 为例，需作者确认）
+
+- **必须保留（Fixed）**：相机机位与投影关系；基地矩形边界；各楼栋的位置、体量、高度与朝向；前后排关系与楼栋间距；前排低层体块与开放空地的相对位置；主要通道与楼栋间空隙。
+- **允许变化（Variable）**：外立面与屋顶材质、色彩；光照时段与天空氛围；绿化（乔木、灌木、草坪、铺装）；人物活动、尺度与落点；环境配景。
+- **禁止变化**：不得增减楼栋、移动建筑或改变基地边界；不得把轴测机位擅自改成其他视角（除非用户另提供对应视图）。
+
+### 输出
+
+- 格式：PNG（或工具实际返回的可打开图片格式）；
+- 位置：默认 `examples/output/`，文件名带轮次与图种，例如 `run-01-axo.png`；
+- 规则：新结果使用新文件名，不覆盖 `examples/input/` 原始输入；每次输出记录输入文件、调用工具、调用语句与检查结果。
+
+---
+
+## 5. How to Run（使用步骤）
+
+1. 用支持 Agent Skills 的环境打开本仓库根目录（使 `.agents/skills/` 被识别）。
+2. 先确认图像工具真实可用：用一张简单测试图完成一次实际生成，确认能在磁盘得到可打开的图片文件；记录工具名称与调用方式。
+3. 准备输入：把本轮源视图放入 `examples/input/`，在调用指令中写清本轮允许变化项与锁定对象。
+4. 显式调用 Skill（首次运行建议显式调用，便于保留证据；调用语法以实际环境为准，Codex 风格为 `$view-to-render`）：
+
+```text
+请使用 $view-to-render。
+输入：examples/input/source-view-01.png
+本轮要求：【填写材质、光照、景观、人物等允许变化项】
+必须保留：相机机位、基地边界、各楼栋位置/体量/高度、前后排关系与前排空地关系。
+请实际调用可用的图像生成/编辑工具生成图片，不要只返回提示词；
+结果另存为 examples/output/run-01-axo.png，并报告实际使用的工具、输出路径与对照检查结果。
+```
+
+5. 打开实际输出图片，按 `SKILL.md` 的验收清单逐项检查（机位、楼栋布局、锁定对象、材质变化、人物落点与尺度），把结果记入 `tests/test-log.md`。
+6. 若发现明显几何漂移或工具失败，按 `SKILL.md` 的失败处理流程记录偏差、修改约束后用同一输入复跑，保留改前改后版本。
+
+> 自动触发（进阶）：完成显式调用后，可尝试不写 Skill 名称、只用自然语言描述匹配任务，观察是否自动选中；该结果单独记录，不与显式调用的功能测试混为一谈。
+
+---
+
+## 6. Testing
+
+测试记录见 [`tests/test-log.md`](tests/test-log.md)，至少包含三类性质不同的测试（均按真实执行填写，不得伪造）：
+
+- **T1 正常输入**：源视图、表现要求与工具均有效，显式调用，得到可打开 PNG，记录工具、路径与验收结果。
+- **T2 合理变化**：在声明范围内更换材质 / 光照 / 另一有效视图，再次产出图片，说明哪些变化符合要求、哪些锁定关系继续保持。
+- **T3 缺项 / 边界**：省略必需源视图或提出超出范围的请求（如从零设计、改楼栋数量），Skill 应明确提示缺项或拒绝越界操作，不得宣称生成不存在的文件。
+
+另建议保留至少一次完整运行证据（短录屏、逐步截图或工具执行记录组合），可追溯到所提交的 Skill 与最终 Commit。
+
+---
+
+## 7. Limitations and Sources（限制与来源）
+
+### 当前已知限制（随测试如实更新）
+
+- 【待确认：实际工具的能力边界。例如生成式工具可能出现楼栋 / 树木细节漂移，无法保证逐像素一致；本 Skill 以「锁定主要体量与空间关系」为验收标准，不承诺像素级不变。】
+- 【待确认：是否需要付费 API、是否有分辨率或次数限制。】
+- 本 Skill 面向「固定视图的表现转换」，不替代 Rhino 建模、结构与日照计算；Path A（Rhino 原生渲染）不在本仓库当前范围内。
+
+### 参考与来源
+
+- Agent Skills 规范：https://agentskills.io/specification
+- OpenAI《Build skills》：https://learn.chatgpt.com/docs/build-skills
+- 课程任务书《Final Presentation and GitHub Submission 任务书》
+- 课程指南《Agent_Skill_编写测试与GitHub发布_学生指南》《AIHero-空间出图Skill自然语言撰写指南》
+- 【如使用了第三方 Skill / 代码 / 参考图，在此注明名称、来源 URL 与许可；未使用则写「无」。】
+
+### 诚信声明
+
+本仓库的 `SKILL.md`、测试记录与输出图片均为本人在课程要求下真实编写与运行的结果；AI 仅用于学习、编写、调试与润色。未伪造测试日志、运行记录、图像来源或 GitHub 提交历史。
+
+> （注：部分内容由豆包 AI 生成）
